@@ -2,7 +2,7 @@
 
 Updated: 2026-12-16. The [kickoff specification](../GraphGuard_Codex_Kickoff_Prompt.md) is the acceptance authority. See [agent handoff](AGENT_HANDOFF.md) for exact ownership and continuation steps.
 
-Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf`; its [CI](https://github.com/ninadnaik03/GraphGuard/actions/runs/49848027626) passed. Main requires PRs and both checks; eight issues are open. Bounded history [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9) and router mounts [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10) are drafts with passing backend/frontend checks. Held-out extraction is stacked draft [PR #11](https://github.com/ninadnaik03/GraphGuard/pull/11), with CI pending. None is merged yet.
+Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf`; its [CI](https://github.com/ninadnaik03/GraphGuard/actions/runs/49848027626) passed. Main requires PRs and both checks; eight issues are open. Bounded history [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9), router mounts [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10), and stacked held-out extraction [PR #11](https://github.com/ninadnaik03/GraphGuard/pull/11) are drafts with passing backend/frontend checks. None is merged yet.
 
 ## Implemented and verified
 
