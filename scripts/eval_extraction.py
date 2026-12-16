@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import json
@@ -40,7 +41,12 @@ def metrics(actual: set[tuple[str, str, str]], expected: set[tuple[str, str, str
 
 
 def main() -> None:
-    labels = json.loads(GOLD.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gold", type=Path, default=GOLD)
+    parser.add_argument("--result-stem", type=str)
+    args = parser.parse_args()
+    gold = args.gold.resolve(strict=True)
+    labels = json.loads(gold.read_text(encoding="utf-8"))
     scope = set(labels["scope"])
     expected = {(x["relation"], x["source"], x["target"]) for x in labels["positive"]}
     forbidden = {(x["relation"], x["source"], x["target"]) for x in labels["forbidden"]}
@@ -102,7 +108,8 @@ def main() -> None:
     by_relation = {kind: metrics({x for x in actual if x[0] == kind},
                                  {x for x in expected if x[0] == kind}) for kind in sorted(scope)}
     report = {"protocol": "reviewed synthetic fixture, resolved relationships only",
-              "snapshot_id": snapshot, "gold_sha256": hashlib.sha256(GOLD.read_bytes()).hexdigest(),
+              "corpus": labels["corpus"], "snapshot_id": snapshot,
+              "gold_sha256": hashlib.sha256(gold.read_bytes()).hexdigest(),
               "files_indexed": len(files), "expected_count": len(expected), "actual_count": len(actual),
               "forbidden_count": len(forbidden), "forbidden_emitted": [list(x) for x in sorted(actual & forbidden)],
               "overall": metrics(actual, expected), "by_relation": by_relation,
@@ -112,9 +119,11 @@ def main() -> None:
               "unresolved_by_reason": dict(sorted(_counts(row.reason for row in unresolved).items()))}
     destination = ROOT / ".local" / "eval"
     destination.mkdir(parents=True, exist_ok=True)
-    suffix = "_expanded" if len(files) > 9 else ""
-    (destination / f"extraction{suffix}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    with (destination / f"extraction{suffix}.csv").open("w", encoding="utf-8", newline="") as output:
+    stem = args.result_stem or ("extraction_expanded" if len(files) > 9 else "extraction")
+    if not stem.replace("_", "").replace("-", "").isalnum():
+        raise ValueError("Result stem must be alphanumeric with hyphens or underscores")
+    (destination / f"{stem}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    with (destination / f"{stem}.csv").open("w", encoding="utf-8", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=["relation", "tp", "fp", "fn", "precision", "recall", "f1"])
         writer.writeheader()
         for relation, scores in [("overall", report["overall"]), *by_relation.items()]:

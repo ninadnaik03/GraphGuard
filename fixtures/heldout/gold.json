@@ -1,0 +1,15 @@
+{
+  "corpus": "seven source files independently labeled before indexing; imported router positives and unmounted/dynamic decoys",
+  "scope": ["imports", "declares_route", "calls_route"],
+  "positive": [
+    {"relation":"imports","source":"catalog-api:app.py|file|app.py","target":"catalog-api:routes.py|file|routes.py"},
+    {"relation":"imports","source":"orders-api:app.ts|file|app.ts","target":"orders-api:routes.ts|file|routes.ts"},
+    {"relation":"declares_route","source":"catalog-api:routes.py|function|function:get_book","target":"catalog-api:routes.py|route|route:GET:/books/{id}:get_book"},
+    {"relation":"declares_route","source":"catalog-api:decoy.py|function|function:decoy_book","target":"catalog-api:decoy.py|route|route:GET:/books/{id}:decoy_book"},
+    {"relation":"calls_route","source":"store-web:client.ts|http_callsite|http_call:GET:http://catalog.local/v2/books/1:1","target":"catalog-api:routes.py|route|route:GET:/books/{id}:get_book"},
+    {"relation":"calls_route","source":"store-web:client.ts|http_callsite|http_call:POST:http://orders.local/api/orders/1:2","target":"orders-api:routes.ts|route|route:POST:/orders/:id:3"}
+  ],
+  "forbidden": [
+    {"reason":"unmounted route with same template","relation":"calls_route","source":"store-web:client.ts|http_callsite|http_call:GET:http://catalog.local/v2/books/1:1","target":"catalog-api:decoy.py|route|route:GET:/books/{id}:decoy_book"}
+  ]
+}

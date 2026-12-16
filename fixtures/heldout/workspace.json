@@ -1,0 +1,13 @@
+{
+  "name": "GraphGuard held-out extraction corpus",
+  "allowed_roots": ["repos"],
+  "repositories": [
+    {"slug": "catalog-api", "path": "repos/catalog-api", "service": "catalog-api"},
+    {"slug": "orders-api", "path": "repos/orders-api", "service": "orders-api"},
+    {"slug": "store-web", "path": "repos/store-web", "service": "store-web"}
+  ],
+  "service_destinations": {
+    "catalog.local": "catalog-api",
+    "orders.local": "orders-api"
+  }
+}
