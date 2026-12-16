@@ -2,7 +2,7 @@
 
 Updated: 2026-12-16. The [kickoff specification](../GraphGuard_Codex_Kickoff_Prompt.md) is the acceptance authority. See [agent handoff](AGENT_HANDOFF.md) for exact ownership and continuation steps.
 
-Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf`; its [CI](https://github.com/ninadnaik03/GraphGuard/actions/runs/49848027626) passed. Main requires PRs and both checks; eight issues are open. Bounded history is in draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9), whose backend and frontend checks passed. Current work is on `codex/router-mounts`, based on main; neither feature is merged yet.
+Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf`; its [CI](https://github.com/ninadnaik03/GraphGuard/actions/runs/49848027626) passed. Main requires PRs and both checks; eight issues are open. Bounded history is in draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9), whose backend and frontend checks passed. Router mounts are in draft [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10); its CI is pending. Neither feature is merged yet.
 
 ## Implemented and verified
 
@@ -38,4 +38,4 @@ Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8
 
 ## Next milestone
 
-Review and open a draft PR for router mounts after confirming its focused diff. Merge history before router mounts, then rebase router mounts and rerun checks because both branches changed extractor identity. Next add independently authored held-out extraction positives and semantic plan review. Run a real Ollama experiment when available; record server-reported usage and failures.
+Review PR #10 and its CI. Merge history before router mounts, then rebase router mounts and rerun checks because both branches changed extractor identity. Next add independently authored held-out extraction positives and semantic plan review. Run a real Ollama experiment when available; record server-reported usage and failures.

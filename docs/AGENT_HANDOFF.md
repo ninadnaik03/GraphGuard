@@ -1,6 +1,6 @@
 # GraphGuard agent handoff
 
-Updated: 2026-12-16. Start with root [AGENTS](../AGENTS.md), then [BUILD_STATUS](BUILD_STATUS.md) and only relevant subsystem documentation; the [primary specification](../GraphGuard_Codex_Kickoff_Prompt.md) remains the acceptance authority. Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf` with passing CI and required PR checks. History draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9) passed both checks. This checkout is `codex/router-mounts`, branched from main. Preserve existing work and never publish local/private data. Generated fixtures/PostgreSQL are ignored under `.demo/` and `.local/`.
+Updated: 2026-12-16. Start with root [AGENTS](../AGENTS.md), then [BUILD_STATUS](BUILD_STATUS.md) and only relevant subsystem documentation; the [primary specification](../GraphGuard_Codex_Kickoff_Prompt.md) remains the acceptance authority. Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf` with passing CI and required PR checks. History draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9) passed both checks. Router draft [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10) is open with pending CI. This checkout is `codex/router-mounts`, branched from main. Preserve existing work and never publish local/private data. Generated fixtures/PostgreSQL are ignored under `.demo/` and `.local/`.
 
 ## Reproduce the current result
 
@@ -45,7 +45,7 @@ The fixture planner is intentionally generic and labelled demo. It is suitable f
 
 ## Next work in dependency order
 
-1. Review router diff and open a draft PR. Merge history PR #9 first, rebase router branch, rerun `test-pg` and `web-build`, then merge through protected main. Add new positive extraction patterns to an independently authored held-out corpus; keep current post-inspection gold labeled as a regression baseline.
+1. Review router draft PR #10 and CI. Merge history PR #9 first, rebase router branch, rerun `test-pg` and `web-build`, then merge through protected main. Add new positive extraction patterns to an independently authored held-out corpus; keep current post-inspection gold labeled as a regression baseline.
 2. Run a real opt-in local Ollama experiment when Ollama and a model are installed; record server-reported input/output counts, latency, retries, invalid claims, and failures. Compare reference/compact model runs only with the same evidence groups and fixed budgets.
 3. Add a blinded human plan-quality rubric and score necessary edits, verification, risks, and issue satisfaction separately from structural validation. Then add exact tokenizer support for a selected local model and broader context deduplication.
 4. Extend the passing browser flow with accessible plan editing/revalidation, failure and empty states, keyboard checks, and saved-plan reopening. The invalid-claim control already calls the real validator.
