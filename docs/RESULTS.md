@@ -2,6 +2,8 @@
 
 Updated: 2026-12-16. This report describes a **small hand-authored synthetic fixture benchmark**, not general cross-repository performance. Gold files are in [evaluation_cases.json](../fixtures/evaluation_cases.json), outside all indexed roots. Eight cases are labeled development and four heldout. Labels were authored for this project and have not been independently reviewed. The corpus has only nine source files and 23 persisted chunks, so Recall@10 and Recall@20 are often identical to candidate-set coverage.
 
+Router branch checkpoint: extractor 0.6.0 `demo` indexed 2/4/3 files and `eval-extraction` found 11/11 existing labels, with no forbidden edges or provenance failures. The retrieval, validator, plan-quality, and context numbers below came from extractor 0.4.0 and were not rerun on this branch. No model call was made.
+
 ## Reproduce
 
 ```powershell

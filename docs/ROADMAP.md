@@ -4,8 +4,8 @@ GraphGuard is **P0 incomplete**. The [primary specification](../GraphGuard_Codex
 
 ## P0 priorities
 
-1. Add bounded ancestor-only Git history and changed-path signals with revision-pinned provenance. Do not treat co-change as a dependency.
-2. Resolve source-backed cross-file FastAPI and Express router mounts. Keep dynamic and multiply mounted cases explicit unknowns.
+1. Merge bounded ancestor-only Git history from draft PR #9. Its changed-path associations are contextual provenance, not dependencies.
+2. Merge the named-import FastAPI and Express cross-file router work on `codex/router-mounts`; then extend to namespace/default imports and re-exports with source-backed tests. Keep dynamic and multiply mounted cases explicit unknowns.
 3. Add independently authored held-out extraction positives and a larger corpus; keep gold outside indexed roots.
 4. Improve the fixture planner's proposed-file precision while retaining its explicit deterministic/demo label. Add a semantic plan-review rubric for necessary edits, ordering, compatibility, risks, and verification.
 5. Run opt-in paired local Ollama inference with equal evidence coverage, fixed settings/budgets, model-reported tokens, latency, retries, failures, and validation results. Add compatible tokenizer accounting when available.

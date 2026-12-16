@@ -16,11 +16,14 @@ function extract(source, filename = "source.ts") {
   const unknowns = [];
   const imports = [];
   const imported_calls = [];
+  const imported_router_mounts = [];
   const importBindings = new Map();
   const declarations = new Map();
   const functions = [];
   const expressNames = new Set();
   const routerPrefixes = new Map();
+  const exportedRouters = new Set();
+  const routerMountLines = new Map();
 
   const line = (node) => file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
   const endLine = (node) => file.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
@@ -38,6 +41,7 @@ function extract(source, filename = "source.ts") {
             decl.initializer.expression.expression.text === "express" &&
             decl.initializer.expression.name.text === "Router") {
           routerPrefixes.set(decl.name.text, undefined);
+          if (stmt.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) exportedRouters.add(decl.name.text);
         }
         if (ts.isIdentifier(decl.name) && decl.initializer &&
             (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))) {
@@ -84,13 +88,18 @@ function extract(source, filename = "source.ts") {
     if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== "use" ||
         !ts.isIdentifier(call.expression.expression) || !expressNames.has(call.expression.expression.text)) continue;
     const router = call.arguments.at(-1);
-    if (!router || !ts.isIdentifier(router) || !routerPrefixes.has(router.text)) continue;
+    if (!router || !ts.isIdentifier(router)) continue;
     const prefix = call.arguments.length === 1 ? "" : staticString(call.arguments[0]);
+    if (!routerPrefixes.has(router.text)) {
+      if (importBindings.has(router.text)) imported_router_mounts.push({alias: router.text, prefix: prefix && prefix.startsWith("/") ? prefix : prefix === "" ? "" : null, line: line(call)});
+      continue;
+    }
     if (routerPrefixes.get(router.text) !== undefined || prefix === null || (prefix && !prefix.startsWith("/"))) {
       routerPrefixes.set(router.text, null);
       unknowns.push({kind: "route", value: router.text, line: line(call), reason: "dynamic_or_ambiguous_router_prefix"});
     } else {
       routerPrefixes.set(router.text, prefix);
+      routerMountLines.set(router.text, line(call));
     }
   }
 
@@ -119,13 +128,14 @@ function extract(source, filename = "source.ts") {
         if ((expressNames.has(receiver) || routerPrefixes.has(receiver)) && ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) {
           const localPath = staticString(node.arguments[0]);
           const prefix = expressNames.has(receiver) ? "" : routerPrefixes.get(receiver);
-          if (localPath !== null && localPath.startsWith("/") && prefix !== null && prefix !== undefined) {
+          if (localPath !== null && localPath.startsWith("/") && prefix !== null) {
             const path = prefix ? `${prefix.replace(/\/$/, "")}/${localPath.replace(/^\//, "")}` : localPath;
             const key = `route:${method}:${path}:${line(node)}`;
-            nodes.push({key, kind: "route", start_line: line(node), end_line: endLine(node), attributes: {method, path}});
+            const attributes = routerPrefixes.has(receiver) ? {method, path, router: receiver, mounted: prefix !== undefined, mount_line: routerMountLines.get(receiver) || null, router_exported: exportedRouters.has(receiver)} : {method, path};
+            nodes.push({key, kind: "route", start_line: line(node), end_line: endLine(node), attributes});
             childOwner = key;
           } else {
-            unknowns.push({kind: "route", value: "dynamic or unmounted route", line: line(node), reason: prefix === null || prefix === undefined ? "dynamic_or_ambiguous_router_prefix" : "dynamic_path"});
+            unknowns.push({kind: "route", value: "dynamic or unmounted route", line: line(node), reason: prefix === null ? "dynamic_or_ambiguous_router_prefix" : "dynamic_path"});
           }
         } else if (owner && importBindings.has(callee.expression.text)) {
           imported_calls.push({source_key: owner, alias: callee.expression.text, member: callee.name.text, line: line(node)});
@@ -154,7 +164,7 @@ function extract(source, filename = "source.ts") {
   for (const stmt of file.statements) {
     if (!ts.isFunctionDeclaration(stmt) && !ts.isClassDeclaration(stmt) && !ts.isVariableStatement(stmt)) walk(stmt, null);
   }
-  return {nodes, edges, unknowns, imports, imported_calls, diagnostics: file.parseDiagnostics.map((d) => ({line: d.start === undefined ? 0 : file.getLineAndCharacterOfPosition(d.start).line + 1, code: d.code}))};
+  return {nodes, edges, unknowns, imports, imported_calls, imported_router_mounts, diagnostics: file.parseDiagnostics.map((d) => ({line: d.start === undefined ? 0 : file.getLineAndCharacterOfPosition(d.start).line + 1, code: d.code}))};
 }
 
 if (require.main === module) {

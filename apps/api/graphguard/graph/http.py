@@ -19,6 +19,7 @@ class HttpRoute:
     service: str
     path: str
     method: str
+    mount_evidence_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -20,7 +20,12 @@ from graphguard.db import (
     Workspace,
     WorkspaceSnapshot,
 )
-from graphguard.extractors.python import ImportedCall, ImportReference, extract_python
+from graphguard.extractors.python import (
+    ImportedCall,
+    ImportedRouterMount,
+    ImportReference,
+    extract_python,
+)
 from graphguard.extractors.sql import extract_sql
 from graphguard.extractors.typescript import extract_typescript
 from graphguard.graph.http import HttpCall, HttpRoute, resolve_http
@@ -122,6 +127,9 @@ def publish(
     symbol_index: dict[tuple[str, str, str], tuple[str, str, bool]] = {}
     pending_imports: list[tuple[str, str, str, str, str, ImportReference]] = []
     pending_calls: list[tuple[str, str, str, str, ImportedCall]] = []
+    pending_router_mounts: list[tuple[str, str, str, str, ImportedRouterMount]] = []
+    pending_router_routes: dict[tuple[str, str, str], list[tuple[GraphNode, str]]] = {}
+    same_file_mount_evidence_ids: set[str] = set()
     for item in prepared:
         coverage = {
             "files_discovered": len(item.scan.files) + sum(item.scan.skipped.values()),
@@ -354,17 +362,16 @@ def publish(
                         )
                     )
                     session.flush()
-                    session.add(
-                        GraphNode(
-                            id=node_id,
-                            workspace_snapshot_id=snapshot_id,
-                            file_id=file_id,
-                            kind=node.kind,
-                            canonical_name=node.key,
-                            evidence_id=node_evidence_id,
-                            attributes=node.attributes,
-                        )
+                    graph_node = GraphNode(
+                        id=node_id,
+                        workspace_snapshot_id=snapshot_id,
+                        file_id=file_id,
+                        kind=node.kind,
+                        canonical_name=node.key,
+                        evidence_id=node_evidence_id,
+                        attributes=node.attributes,
                     )
+                    session.add(graph_node)
                     session.flush()
                     if node.kind == "function":
                         symbol_index[
@@ -416,15 +423,34 @@ def publish(
                         http_call_files[node_id] = file_id
                         http_call_repositories[node_id] = item.slug
                     elif node.kind == "route":
-                        http_routes.append(
-                            HttpRoute(
-                                node_id,
-                                node_evidence_id,
-                                repo_config.service,
-                                node.attributes["path"],
-                                node.attributes["method"],
+                        router = node.attributes.get("router")
+                        if router and not node.attributes.get("mounted"):
+                            pending_router_routes.setdefault((item.slug, source.path, router), []).append(
+                                (graph_node, node_evidence_id)
                             )
-                        )
+                        else:
+                            mount_evidence_ids: tuple[str, ...] = ()
+                            mount_line = node.attributes.get("mount_line")
+                            if mount_line:
+                                mount_evidence_id = stable_id(
+                                    "evidence", file_id, "router_mount", str(mount_line),
+                                    EXTRACTOR_VERSION,
+                                )
+                                if mount_evidence_id not in same_file_mount_evidence_ids:
+                                    same_file_mount_evidence_ids.add(mount_evidence_id)
+                                    session.add(Evidence(
+                                        id=mount_evidence_id, workspace_snapshot_id=snapshot_id,
+                                        file_id=file_id, start_line=mount_line, end_line=mount_line,
+                                        extractor_rule=f"{language}_local_router_mount",
+                                        extractor_version=EXTRACTOR_VERSION, origin_kind="source",
+                                    ))
+                                    session.flush()
+                                mount_evidence_ids = (mount_evidence_id,)
+                            http_routes.append(
+                                HttpRoute(node_id, node_evidence_id, repo_config.service,
+                                          node.attributes["path"], node.attributes["method"],
+                                          mount_evidence_ids)
+                            )
                     if node.kind == "sql_callsite" and database_namespace:
                         try:
                             for reference in extract_sql(node.attributes["sql"]):
@@ -551,6 +577,10 @@ def publish(
                     for call in extraction.imported_calls
                     if call.source_key in node_ids
                 )
+                pending_router_mounts.extend(
+                    (item.slug, source.path, file_id, language, mount)
+                    for mount in extraction.imported_router_mounts
+                )
         for call_file_id, call_id, call_evidence_id, schema, table, operation in sql_calls:
             target = sql_entities.get((schema, table))
             if target:
@@ -674,6 +704,62 @@ def publish(
                 )
             )
             report["repositories"][slug]["coverage"]["references_unresolved"] += 1
+    resolved_router_mounts: dict[tuple[str, str, str], list[tuple[str, str, str]]] = {}
+    for slug, path, file_id, language, mount in pending_router_mounts:
+        imported = resolved_imports.get((slug, path, mount.alias))
+        mount_evidence_id = stable_id(
+            "evidence", file_id, "router_mount", mount.alias, str(mount.line), EXTRACTOR_VERSION
+        )
+        session.add(Evidence(
+            id=mount_evidence_id, workspace_snapshot_id=snapshot_id, file_id=file_id,
+            start_line=mount.line, end_line=mount.line,
+            extractor_rule=f"{language}_imported_router_mount",
+            extractor_version=EXTRACTOR_VERSION, origin_kind="source",
+        ))
+        session.flush()
+        routes = pending_router_routes.get((slug, imported[0], imported[1])) if imported and imported[1] else None
+        if routes and mount.prefix is not None and all(
+            node.attributes.get("router_exported", True) for node, _ in routes
+        ):
+            resolved_router_mounts.setdefault((slug, imported[0], imported[1]), []).append(
+                (mount.prefix, mount_evidence_id, imported[2])
+            )
+        else:
+            session.add(UnresolvedReference(
+                id=stable_id("unknown", file_id, "router_mount", mount.alias, str(mount.line)),
+                workspace_snapshot_id=snapshot_id, file_id=file_id, kind="route",
+                value=mount.alias, reason="unresolved_or_dynamic_router_mount",
+                evidence_id=mount_evidence_id,
+            ))
+            report["repositories"][slug]["coverage"]["references_unresolved"] += 1
+    for (slug, path, router), routes in pending_router_routes.items():
+        mounts = resolved_router_mounts.get((slug, path, router), [])
+        if len(mounts) != 1:
+            reason = "ambiguous_router_mount" if mounts else "unmounted_router"
+            for graph_node, route_evidence_id in routes:
+                session.add(UnresolvedReference(
+                    id=stable_id("unknown", graph_node.id, reason),
+                    workspace_snapshot_id=snapshot_id, file_id=graph_node.file_id,
+                    kind="route", value=router, reason=reason,
+                    evidence_id=route_evidence_id,
+                ))
+                report["repositories"][slug]["coverage"][
+                    "references_ambiguous" if mounts else "references_unresolved"
+                ] += 1
+            continue
+        prefix, mount_evidence_id, import_evidence_id = mounts[0]
+        service = next(repo.service for repo in config.repositories if repo.slug == slug)
+        for graph_node, route_evidence_id in routes:
+            attributes = dict(graph_node.attributes)
+            attributes["path"] = (
+                f"{prefix.rstrip('/')}/{attributes['path'].lstrip('/')}" if prefix else attributes["path"]
+            )
+            attributes["mounted"] = True
+            graph_node.attributes = attributes
+            http_routes.append(HttpRoute(
+                graph_node.id, route_evidence_id, service, attributes["path"],
+                attributes["method"], (mount_evidence_id, import_evidence_id),
+            ))
     for slug, path, file_id, source_node_id, call in pending_calls:
         call_evidence_id = stable_id(
             "evidence",
@@ -784,6 +870,7 @@ def publish(
                         match.call.evidence_id,
                         mapping_evidence_id,
                         match.route.evidence_id,
+                        *match.route.mount_evidence_ids,
                     ],
                 )
             )

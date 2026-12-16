@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -47,12 +47,20 @@ class ImportedCall:
 
 
 @dataclass(frozen=True)
+class ImportedRouterMount:
+    alias: str
+    prefix: str | None
+    line: int
+
+
+@dataclass(frozen=True)
 class PythonExtraction:
     nodes: list[PythonNode]
     edges: list[PythonEdge]
     unknowns: list[PythonUnknown]
     imports: list[ImportReference]
     imported_calls: list[ImportedCall]
+    imported_router_mounts: list[ImportedRouterMount] = field(default_factory=list)
 
 
 def _route(decorator: ast.expr, router_prefixes: dict[str, str | None]) -> tuple[str, str] | None:
@@ -88,10 +96,12 @@ def extract_python(content: str) -> PythonExtraction:
     unknowns: list[PythonUnknown] = []
     imports: list[ImportReference] = []
     imported_calls: list[ImportedCall] = []
+    imported_router_mounts: list[ImportedRouterMount] = []
     imported_aliases: set[str] = set()
     declarations: dict[str, PythonNode] = {}
     functions: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     router_prefixes: dict[str, str | None] = {}
+    routers: set[str] = set()
 
     for stmt in module.body:
         if (
@@ -107,17 +117,27 @@ def extract_python(content: str) -> PythonExtraction:
             for target in stmt.targets:
                 if isinstance(target, ast.Name):
                     router_prefixes[target.id] = prefix
+                    if stmt.value.func.id == "APIRouter":
+                        routers.add(target.id)
 
     included: set[str] = set()
+    include_lines: dict[str, int] = {}
     for stmt in module.body:
         if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call) and
                 isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "include_router" and
+                isinstance(stmt.value.func.value, ast.Name) and
+                stmt.value.func.value.id in router_prefixes and
+                stmt.value.func.value.id not in routers and
                 stmt.value.args and isinstance(stmt.value.args[0], ast.Name)):
             continue
         router_name = stmt.value.args[0].id
-        if router_name not in router_prefixes:
-            continue
         prefix_arg = next((keyword.value for keyword in stmt.value.keywords if keyword.arg == "prefix"), None)
+        prefix = (prefix_arg.value if isinstance(prefix_arg, ast.Constant) and
+                  isinstance(prefix_arg.value, str) and prefix_arg.value.startswith("/")
+                  else None if prefix_arg is not None else "")
+        if router_name not in router_prefixes:
+            imported_router_mounts.append(ImportedRouterMount(router_name, prefix, stmt.lineno))
+            continue
         if router_name in included or (prefix_arg is not None and not (
             isinstance(prefix_arg, ast.Constant) and isinstance(prefix_arg.value, str) and
             prefix_arg.value.startswith("/"))):
@@ -125,6 +145,7 @@ def extract_python(content: str) -> PythonExtraction:
         elif prefix_arg is not None and router_prefixes[router_name] is not None:
             router_prefixes[router_name] = prefix_arg.value.rstrip("/") + router_prefixes[router_name]
         included.add(router_name)
+        include_lines[router_name] = stmt.lineno
 
     for stmt in module.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -146,7 +167,12 @@ def extract_python(content: str) -> PythonExtraction:
                                 "route",
                                 decorator.lineno,
                                 decorator.end_lineno or decorator.lineno,
-                                {"method": method, "path": path},
+                                {"method": method, "path": path, **(
+                                    {"router": decorator.func.value.id,
+                                     "mounted": decorator.func.value.id in included,
+                                     "mount_line": include_lines.get(decorator.func.value.id)}
+                                    if isinstance(decorator.func.value, ast.Name) and
+                                    decorator.func.value.id in routers else {})},
                             )
                         )
                         edges.append(
@@ -228,4 +254,4 @@ def extract_python(content: str) -> PythonExtraction:
                         f"function:{function.name}", node.func.value.id, node.func.attr, node.lineno
                     )
                 )
-    return PythonExtraction(nodes, edges, unknowns, imports, imported_calls)
+    return PythonExtraction(nodes, edges, unknowns, imports, imported_calls, imported_router_mounts)
