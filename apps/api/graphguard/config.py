@@ -21,6 +21,7 @@ class WorkspaceConfig(BaseModel):
     service_destinations: dict[str, str] = {}
     database_namespaces: dict[str, str] = {}
     verification_commands: list[dict] = []
+    history_depth: int = Field(default=20, ge=0, le=50)
 
     @model_validator(mode="after")
     def unique_repositories(self) -> WorkspaceConfig:

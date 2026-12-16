@@ -11,7 +11,7 @@ import pathspec
 from graphguard.config import RepositoryConfig
 from graphguard.ingestion.git import blob, tree
 
-EXTRACTOR_VERSION = "0.4.0"
+EXTRACTOR_VERSION = "0.5.0"
 ALLOWED_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".sql"}
 BLOCKED_PARTS = {
     "node_modules",

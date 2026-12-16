@@ -17,7 +17,7 @@ Updated: 2026-12-16. This report describes a **small hand-authored synthetic fix
 ./scripts/gg.ps1 test-pg
 ```
 
-`eval-retrieval` writes complete per-case ranks, settings, scores, cache status, and latency to ignored `.local/eval/retrieval.json`, plus metric rows in `.local/eval/retrieval.csv`. It fails if a gold file is absent from the indexed corpus. The run below used workspace snapshot `50d60c5bf67c1ff9f8ee9ceebf9211dba3f2c30d3678340296ac522df758a6e8` (extractor 0.4.0), default lexical limit 30, eight graph seeds, two hops, and 100 visited-file cap. All ablations used the same source chunks, issue text, and labels. No model was called.
+`eval-retrieval` writes complete per-case ranks, settings, scores, cache status, and latency to ignored `.local/eval/retrieval.json`, plus metric rows in `.local/eval/retrieval.csv`. It fails if a gold file is absent from the indexed corpus. The run below used workspace snapshot `92d63775b1d64b2676b440a986792fca6e160e7a8084092ea565bab1643e6ef6` (extractor 0.5.0), default lexical limit 30, eight graph seeds, two hops, and 100 visited-file cap. All ablations used the same source chunks, issue text, and labels. History associations are excluded from dependency traversal. No model was called.
 
 ## File-level retrieval ablation
 
@@ -27,15 +27,16 @@ Updated: 2026-12-16. This report describes a **small hand-authored synthetic fix
 | Development (8) | BM25 + exact | 0.9479 | 0.9479 | 0.8750 | 5.875 |
 | Development (8) | BM25 + exact + graph | 0.9479 | 1.0000 | 0.8750 | 7.750 |
 | Heldout (4) | BM25 | 0.8333 | 1.0000 | 0.8125 | 6.000 |
-| Heldout (4) | BM25 + exact | 0.9167 | 1.0000 | 0.6875 | 6.250 |
-| Heldout (4) | BM25 + exact + graph | 0.9167 | 1.0000 | 0.6875 | 8.000 |
+| Heldout (4) | BM25 + exact | 0.9167 | 1.0000 | 0.7083 | 6.250 |
+| Heldout (4) | BM25 + exact + graph | 0.9167 | 1.0000 | 0.7083 | 8.000 |
 
 Mean Recall@20 equals Recall@10 for every row because no variant returned more than nine files. Graph expansion increased candidate coverage in development cases while enlarging the impact set; it did not improve heldout Recall@10 or MRR. The short list and handcrafted labels limit interpretation. No tuning was performed on the heldout labels in this run.
 
 ## Other observed measurements
 
-- One `./scripts/gg.ps1 demo` fresh index: 2/4/3 files and 5/9/9 chunks for checkout-web/checkout-api/pricing-service; 5.98 seconds reported indexing duration. Timing is one local run, not a distribution.
-- `./scripts/gg.ps1 test-pg`: 32 Python tests, the TypeScript analyzer test, and Ruff passed after the router-prefix changes. One upstream Starlette/httpx deprecation warning.
+- One `./scripts/gg.ps1 demo` fresh index with history enabled: 2/4/3 files, 5/9/9 chunks, and 2/4/3 history associations for checkout-web/checkout-api/pricing-service; 2.679 seconds reported indexing duration. Timing is one local run, not a distribution.
+- The three demo repositories each have one ancestor commit in the configured depth. The nine history edges therefore show revision-pinned changed-path provenance, not useful recency discrimination or a measured ranking gain. History nodes and evidence were excluded from the retrieval ablation's semantic dependency links.
+- `./scripts/gg.ps1 test-pg`: 33 Python tests, the TypeScript analyzer test, and Ruff passed after bounded history extraction. One upstream Starlette/httpx deprecation warning.
 - `./scripts/gg.ps1 web-build` passed TypeScript checking and production compilation. `./scripts/gg.ps1 web-e2e` passed one headless Chrome/Playwright flow against the local API and UI: indexing, retrieval, source inspection, context comparison, fixture plan, and invalid file rejection. No broader accessibility or usability score was measured.
 - Older two-group offline context example: 724 reference versus 663 compact **estimated** tokens, 2,172 versus 1,987 serialized bytes. This example does not include the production plan schema and does not demonstrate quality preservation or model token savings. See [context accounting](CONTEXT_EFFICIENCY.md).
 - The current independent selection on the currency issue under a 6,000 estimated-token ceiling chose 7 reference groups (3,951 estimated tokens) versus 12 compact groups (3,645). This is a coverage difference, so it must not be used as a paired efficiency result.
@@ -51,7 +52,7 @@ Mean Recall@20 equals Recall@10 for every row because no variant returned more t
 
 Compact used 960 fewer **estimated** tokens (24.3%) on this fixed fixture. The estimate is `ceil(UTF-8 bytes / 3)`, not model tokenizer usage. There were zero model calls, so plan quality and actual token savings remain unmeasured.
 
-`eval-context-cases` repeated fixed-group rendering for all 12 labeled issues with the same 6,000 estimated-token ceiling, schema, snapshot, and exact group IDs in each pair. All 12 paired renders fit; there were zero model calls. Development (8) mean reference/compact input was **3,966.6 / 3,006.6 estimated tokens**, with mean labeled-file coverage in delivered evidence **0.97** (minimum 0.75). Heldout (4) was **3,960.5 / 3,000.5**, with coverage **1.00**. Each pair differed by 960 estimated tokens; the small corpus repeatedly selected seven groups, so these are correlated packaging observations, not 12 independent model-quality trials. Per-case group IDs, missing labeled files, bytes, and estimates are in `.local/eval/context_cases.json`. The `order-write` case missed one labeled file, so full required-file coverage is not established.
+`eval-context-cases` repeated fixed-group rendering for all 12 labeled issues with the same 6,000 estimated-token ceiling, schema, snapshot, and exact group IDs in each pair. All 12 paired renders fit; there were zero model calls. Development (8) mean reference/compact input was **3,966.6 / 3,006.6 estimated tokens**, with mean labeled-file coverage in delivered evidence **0.97** (minimum 0.75). Heldout (4) was **3,970.3 / 3,010.3**, with coverage **1.00**. Each pair differed by 960 estimated tokens; the small corpus repeatedly selected seven groups, so these are correlated packaging observations, not 12 independent model-quality trials. Per-case group IDs, missing labeled files, bytes, and estimates are in `.local/eval/context_cases.json`. The `order-write` case missed one labeled file, so full required-file coverage is not established.
 
 ## Extraction and validator diagnostics
 
@@ -61,7 +62,7 @@ Compact used 960 fewer **estimated** tokens (24.3%) on this fixed fixture. The e
 
 ## Fixture plan-quality proxy
 
-`eval-plan-quality` runs the deterministic fixture provider on all 12 labeled issues through real retrieval and compact context, then validates claims and scores proposed file paths against file relevance labels. All 12 plans passed structural validation and were nonempty. Development (8): mean proposed-file precision **0.3333**, recall **0.9688**. Held-out (4): mean precision **0.2976**, recall **1.0000**. The low precision shows that generic fixture plans propose many extra files even though citations pass. Per-case files and scores are in `.local/eval/plan_quality.json` and `.csv`. Relevant-file labels are a localization proxy; necessary edits, issue satisfaction, compatibility, ordering, and verification adequacy have **not** been rated. No claim of semantic plan correctness follows from structural validity.
+`eval-plan-quality` runs the deterministic fixture provider on all 12 labeled issues through real retrieval and compact context, then validates claims and scores proposed file paths against file relevance labels. All 12 plans passed structural validation and were nonempty. Development (8): mean proposed-file precision **0.3333**, recall **0.9688**. Held-out (4): mean precision **0.3155**, recall **1.0000**. The low precision shows that generic fixture plans propose many extra files even though citations pass. Per-case files and scores are in `.local/eval/plan_quality.json` and `.csv`. Relevant-file labels are a localization proxy; necessary edits, issue satisfaction, compatibility, ordering, and verification adequacy have **not** been rated. No claim of semantic plan correctness follows from structural validity.
 
 ## Local model experiment status
 
