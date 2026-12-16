@@ -634,3 +634,124 @@ def session_hash(value: str) -> str:
     import hashlib
 
     return hashlib.sha256(value.encode()).hexdigest()
+
+def test_imported_fastapi_router_mount_has_source_provenance(postgres_url, tmp_path):
+    repo = tmp_path / "repos" / "orders"
+    repo.mkdir(parents=True)
+    (repo / "app.py").write_text(
+        "from fastapi import FastAPI\nfrom .routes import router as orders\n"
+        "app = FastAPI()\napp.include_router(orders, prefix='/v2')\n", encoding="utf-8"
+    )
+    (repo / "routes.py").write_text(
+        "from fastapi import APIRouter\nrouter = APIRouter(prefix='/orders')\n"
+        "@router.get('/{id}')\ndef get_order(id): return id\n", encoding="utf-8"
+    )
+    (repo / "client.ts").write_text(
+        'fetch("http://orders.local/v2/orders/1");\n', encoding="utf-8"
+    )
+    git(repo, "init", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=GraphGuard Test", "-c", "user.email=test@graphguard.invalid",
+        "commit", "-m", "Fixture")
+    workspace = tmp_path / "workspace.json"
+    workspace.write_text(json.dumps({
+        "name": f"Router {uuid4().hex}", "allowed_roots": ["repos"],
+        "repositories": [{"slug": "orders", "path": "repos/orders", "service": "orders"}],
+        "service_destinations": {"orders.local": "orders"},
+    }), encoding="utf-8")
+    config = load_workspace(workspace)
+    job_id = create_job(postgres_url, config)
+    run_job(postgres_url, config, job_id)
+    engine = create_engine(postgres_url)
+    with Session(engine) as session:
+        job = session.get(IngestionJob, job_id)
+        assert job.state == "succeeded"
+        edge = session.scalar(select(GraphEdge).where(
+            GraphEdge.kind == "calls_route", GraphEdge.workspace_snapshot_id == job.snapshot_id
+        ))
+        assert edge is not None
+        assert len(edge.evidence_ids) == 5
+        route = session.get(GraphNode, edge.target_id)
+        assert route.attributes["path"] == "/v2/orders/{id}"
+        evidence = session.scalars(select(Evidence).where(Evidence.id.in_(edge.evidence_ids))).all()
+        assert len(evidence) == 5
+        assert all(item.origin_kind in {"source", "trusted_configuration"} for item in evidence)
+    (repo / "app.py").write_text(
+        (repo / "app.py").read_text(encoding="utf-8") +
+        "app.include_router(orders, prefix='/v3')\n", encoding="utf-8"
+    )
+    git(repo, "add", "app.py")
+    git(repo, "-c", "user.name=GraphGuard Test", "-c", "user.email=test@graphguard.invalid",
+        "commit", "-m", "Second mount")
+    ambiguous_job_id = create_job(postgres_url, config)
+    run_job(postgres_url, config, ambiguous_job_id)
+    with Session(engine) as session:
+        ambiguous_job = session.get(IngestionJob, ambiguous_job_id)
+        assert ambiguous_job.state == "succeeded"
+        assert session.scalar(select(GraphEdge).where(
+            GraphEdge.kind == "calls_route",
+            GraphEdge.workspace_snapshot_id == ambiguous_job.snapshot_id,
+        )) is None
+        assert session.scalar(select(func.count()).select_from(GraphNode).where(
+            GraphNode.kind == "route",
+            GraphNode.workspace_snapshot_id == ambiguous_job.snapshot_id,
+        )) == 1
+    engine.dispose()
+
+
+def test_imported_express_router_mount_has_source_provenance(postgres_url, tmp_path):
+    repo = tmp_path / "repos" / "orders"
+    repo.mkdir(parents=True)
+    (repo / "app.ts").write_text(
+        "import express from 'express';\nimport {router as orders} from './routes';\n"
+        "const app = express();\napp.use('/v2', orders);\n", encoding="utf-8"
+    )
+    (repo / "routes.ts").write_text(
+        "import express from 'express';\nexport const router = express.Router();\n"
+        "router.get('/orders/:id', (_req, res) => res.json({ok:true}));\n",
+        encoding="utf-8",
+    )
+    (repo / "client.ts").write_text(
+        'fetch("http://orders.local/v2/orders/1");\n', encoding="utf-8"
+    )
+    git(repo, "init", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=GraphGuard Test", "-c", "user.email=test@graphguard.invalid",
+        "commit", "-m", "Fixture")
+    workspace = tmp_path / "workspace.json"
+    workspace.write_text(json.dumps({
+        "name": f"Express {uuid4().hex}", "allowed_roots": ["repos"],
+        "repositories": [{"slug": "orders", "path": "repos/orders", "service": "orders"}],
+        "service_destinations": {"orders.local": "orders"},
+    }), encoding="utf-8")
+    config = load_workspace(workspace)
+    job_id = create_job(postgres_url, config)
+    run_job(postgres_url, config, job_id)
+    engine = create_engine(postgres_url)
+    with Session(engine) as session:
+        job = session.get(IngestionJob, job_id)
+        assert job.state == "succeeded"
+        edge = session.scalar(select(GraphEdge).where(
+            GraphEdge.kind == "calls_route", GraphEdge.workspace_snapshot_id == job.snapshot_id
+        ))
+        assert edge is not None
+        assert len(edge.evidence_ids) == 5
+        route = session.get(GraphNode, edge.target_id)
+        assert route.attributes["path"] == "/v2/orders/:id"
+    (repo / "app.ts").write_text(
+        (repo / "app.ts").read_text(encoding="utf-8") + "app.use('/v3', orders);\n",
+        encoding="utf-8",
+    )
+    git(repo, "add", "app.ts")
+    git(repo, "-c", "user.name=GraphGuard Test", "-c", "user.email=test@graphguard.invalid",
+        "commit", "-m", "Second mount")
+    ambiguous_job_id = create_job(postgres_url, config)
+    run_job(postgres_url, config, ambiguous_job_id)
+    with Session(engine) as session:
+        ambiguous_job = session.get(IngestionJob, ambiguous_job_id)
+        assert ambiguous_job.state == "succeeded"
+        assert session.scalar(select(GraphEdge).where(
+            GraphEdge.kind == "calls_route",
+            GraphEdge.workspace_snapshot_id == ambiguous_job.snapshot_id,
+        )) is None
+    engine.dispose()

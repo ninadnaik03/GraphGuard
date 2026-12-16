@@ -6,6 +6,7 @@ from pathlib import Path
 
 from graphguard.extractors.python import (
     ImportedCall,
+    ImportedRouterMount,
     ImportReference,
     PythonEdge,
     PythonExtraction,
@@ -39,4 +40,5 @@ def extract_typescript(content: str, filename: str) -> PythonExtraction:
         [PythonUnknown(**unknown) for unknown in payload["unknowns"]],
         [ImportReference(**reference) for reference in payload["imports"]],
         [ImportedCall(**call) for call in payload["imported_calls"]],
+        [ImportedRouterMount(**mount) for mount in payload["imported_router_mounts"]],
     )
