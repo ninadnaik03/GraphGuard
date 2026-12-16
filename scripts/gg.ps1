@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('setup', 'db-up', 'db-local-up', 'db-local-stop', 'migrate', 'demo', 'dev', 'web-dev', 'web-build', 'web-e2e', 'test', 'test-pg', 'eval-context', 'eval-context-equal', 'eval-context-cases', 'eval-retrieval', 'eval-extraction', 'eval-extraction-expanded', 'eval-validator', 'eval-plan-quality')]
+    [ValidateSet('setup', 'db-up', 'db-local-up', 'db-local-stop', 'migrate', 'demo', 'dev', 'web-dev', 'web-build', 'web-e2e', 'test', 'test-pg', 'eval-context', 'eval-context-equal', 'eval-context-cases', 'eval-retrieval', 'eval-extraction', 'eval-extraction-expanded', 'eval-extraction-heldout', 'eval-validator', 'eval-plan-quality')]
     [string]$Task
 )
 
@@ -72,6 +72,18 @@ switch ($Task) {
             uv run python scripts/index_demo.py
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             uv run python scripts/eval_extraction.py
+        } finally {
+            Remove-Item Env:GRAPHGUARD_WORKSPACE_CONFIG -ErrorAction SilentlyContinue
+        }
+    }
+    'eval-extraction-heldout' {
+        uv run python scripts/generate_heldout_corpus.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $env:GRAPHGUARD_WORKSPACE_CONFIG = '.local/eval/heldout/workspace.json'
+        try {
+            uv run python scripts/index_demo.py
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            uv run python scripts/eval_extraction.py --gold fixtures/heldout/gold.json --result-stem extraction_heldout
         } finally {
             Remove-Item Env:GRAPHGUARD_WORKSPACE_CONFIG -ErrorAction SilentlyContinue
         }

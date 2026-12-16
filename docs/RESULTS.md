@@ -4,6 +4,8 @@ Updated: 2026-12-16. This report describes a **small hand-authored synthetic fix
 
 Router branch checkpoint: extractor 0.6.0 `demo` indexed 2/4/3 files and `eval-extraction` found 11/11 existing labels, with no forbidden edges or provenance failures. The retrieval, validator, plan-quality, and context numbers below came from extractor 0.4.0 and were not rerun on this branch. No model call was made.
 
+Held-out extraction checkpoint: `fixtures/heldout/gold.json` and its seven source files were committed before the first analyzer run. On extractor 0.6.0, `./scripts/gg.ps1 eval-extraction-heldout` found all 6/6 pre-labeled relationships across three repositories (2 imported router HTTP links, 2 imports, 2 route declarations), emitted 0 extra relationships in the scored kinds, emitted no forbidden decoy link, and found 0 provenance failures. It reported 9 unresolved references, including external imports and intentionally unmounted/dynamic routes. A second run reused the same snapshot and repeated the scores. This is a small author-labeled held-out regression corpus, not independent human review or a general accuracy estimate. The full report is ignored at `.local/eval/extraction_heldout.json`.
+
 ## Reproduce
 
 ```powershell
@@ -14,6 +16,7 @@ Router branch checkpoint: extractor 0.6.0 `demo` indexed 2/4/3 files and `eval-e
 ./scripts/gg.ps1 eval-context-cases
 ./scripts/gg.ps1 eval-extraction
 ./scripts/gg.ps1 eval-extraction-expanded
+./scripts/gg.ps1 eval-extraction-heldout
 ./scripts/gg.ps1 eval-validator
 ./scripts/gg.ps1 eval-plan-quality
 ./scripts/gg.ps1 test-pg
