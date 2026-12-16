@@ -25,7 +25,7 @@ from graphguard.extractors.sql import extract_sql
 from graphguard.extractors.typescript import extract_typescript
 from graphguard.graph.http import HttpCall, HttpRoute, resolve_http
 from graphguard.graph.imports import resolve_import_path
-from graphguard.ingestion.git import is_dirty, revision
+from graphguard.ingestion.git import HistoryScan, is_dirty, revision, scan_history
 from graphguard.ingestion.snapshot import (
     EXTRACTOR_VERSION,
     ScanResult,
@@ -43,6 +43,7 @@ class PreparedRepository:
     commit: str
     dirty: bool
     scan: ScanResult
+    history: HistoryScan
 
 
 def workspace_id(config: WorkspaceConfig) -> str:
@@ -58,9 +59,12 @@ def prepare(
     prepared = []
     for repo in config.repositories:
         commit = revision(repo.path, revisions.get(repo.slug, "HEAD"))
+        scan = scan_repository(repo, commit)
         prepared.append(
             PreparedRepository(
-                repo.slug, commit, is_dirty(repo.path), scan_repository(repo, commit)
+                repo.slug, commit, is_dirty(repo.path), scan,
+                scan_history(repo.path, commit, {source.path for source in scan.files},
+                             depth=config.history_depth),
             )
         )
     return prepared
@@ -94,6 +98,8 @@ def publish(
                 "files_indexed": len(item.scan.files),
                 "bytes_indexed": item.scan.bytes_indexed,
                 "skipped": item.scan.skipped,
+                "history_commits_scanned": item.history.commits_scanned,
+                "history_associations": sum(len(entry.paths) for entry in item.history.entries),
             }
             for item in prepared
         }
@@ -581,6 +587,33 @@ def publish(
                     )
                 )
                 coverage["references_unresolved"] += 1
+        for entry in item.history.entries:
+            history_node_id = stable_id("node", snapshot_id, repo_id, "history_commit", entry.commit)
+            session.add(GraphNode(
+                id=history_node_id, workspace_snapshot_id=snapshot_id, file_id=None,
+                kind="history_commit", canonical_name=entry.commit, evidence_id=None,
+                attributes={"commit": entry.commit, "changed_indexed_paths": len(entry.paths),
+                            "contextual_only": True},
+            ))
+            session.flush()
+            for path in entry.paths:
+                file_id, file_node_id = file_index[(item.slug, path)]
+                history_evidence_id = stable_id("evidence", file_id, "git_history", entry.commit,
+                                                EXTRACTOR_VERSION)
+                session.add(Evidence(
+                    id=history_evidence_id, workspace_snapshot_id=snapshot_id, file_id=file_id,
+                    start_line=0, end_line=0, extractor_rule="git_changed_path",
+                    extractor_version=EXTRACTOR_VERSION, origin_kind="git_history",
+                    config_hash=config_hash, config_key="changed_path", config_value=entry.commit,
+                ))
+                session.flush()
+                session.add(GraphEdge(
+                    id=stable_id("edge", file_node_id, history_node_id, "history_association"),
+                    workspace_snapshot_id=snapshot_id, source_id=file_node_id,
+                    target_id=history_node_id, kind="history_association",
+                    resolution_status="observed", extractor_rule="git_changed_path",
+                    evidence_ids=[history_evidence_id],
+                ))
         report["repositories"][item.slug] = {
             **report["repositories"].get(item.slug, {}),
             "revision": item.commit,
@@ -588,6 +621,8 @@ def publish(
             "files_indexed": len(item.scan.files),
             "bytes_indexed": item.scan.bytes_indexed,
             "skipped": item.scan.skipped,
+            "history_commits_scanned": item.history.commits_scanned,
+            "history_associations": sum(len(entry.paths) for entry in item.history.entries),
             "coverage": {
                 **coverage,
                 "parse_failures": len(

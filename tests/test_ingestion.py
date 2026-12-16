@@ -2,8 +2,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from graphguard.config import RepositoryConfig
-from graphguard.ingestion.git import is_dirty, revision
+from graphguard.ingestion.git import GitError, is_dirty, revision, scan_history
 from graphguard.ingestion.snapshot import scan_repository, source_lines, stable_id
 
 
@@ -51,3 +52,36 @@ def test_committed_snapshot_excludes_worktree_and_secrets(tmp_path: Path):
     assert result.files[0].content == b"amount = 1\n"
     assert result.skipped["mandatory_exclusion"] == 1
     assert result.skipped["ignore_rule"] == 1
+
+
+def test_history_is_bounded_to_indexed_paths_and_ancestors(tmp_path: Path):
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+
+    def commit(message: str) -> str:
+        git("add", ".")
+        git("-c", "user.name=GraphGuard Test", "-c", "user.email=test@graphguard.invalid",
+            "commit", "-m", message)
+        return revision(tmp_path)
+
+    git("init", "-b", "main")
+    (tmp_path / "a.py").write_text("value = 1\n", encoding="utf-8")
+    (tmp_path / "secret.pem").write_text("excluded\n", encoding="utf-8")
+    root = commit("root")
+    (tmp_path / "a.py").write_text("value = 2\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("other = 2\n", encoding="utf-8")
+    pinned = commit("pinned")
+    (tmp_path / "b.py").write_text("other = 3\n", encoding="utf-8")
+    future = commit("future")
+
+    result = scan_history(tmp_path, pinned, {"a.py", "b.py"}, depth=2)
+    assert result.commits_scanned == 2
+    assert result.entries[0].commit == pinned
+    assert result.entries[0].paths == ("a.py", "b.py")
+    assert result.entries[1].commit == root
+    assert result.entries[1].paths == ("a.py",)
+    assert future not in {item.commit for item in result.entries}
+    assert scan_history(tmp_path, pinned, {"a.py", "b.py"}, depth=1).commits_scanned == 1
+    assert scan_history(tmp_path, pinned, {"a.py"}, depth=0).entries == ()
+    with pytest.raises(GitError, match="limit"):
+        scan_history(tmp_path, pinned, {"a.py"}, max_output_bytes=1)

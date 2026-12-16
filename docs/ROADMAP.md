@@ -4,7 +4,7 @@ GraphGuard is **P0 incomplete**. The [primary specification](../GraphGuard_Codex
 
 ## P0 priorities
 
-1. Add bounded ancestor-only Git history and changed-path signals with revision-pinned provenance. Do not treat co-change as a dependency.
+1. Extend the implemented bounded ancestor-only Git history with evaluated contextual ranking signals; do not treat co-change as a dependency.
 2. Resolve source-backed cross-file FastAPI and Express router mounts. Keep dynamic and multiply mounted cases explicit unknowns.
 3. Add independently authored held-out extraction positives and a larger corpus; keep gold outside indexed roots.
 4. Improve the fixture planner's proposed-file precision while retaining its explicit deterministic/demo label. Add a semantic plan-review rubric for necessary edits, ordering, compatibility, risks, and verification.

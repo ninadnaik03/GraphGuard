@@ -8,5 +8,6 @@
   ],
   "service_destinations": {"checkout-api.local": "checkout-api", "pricing-service.local": "pricing-service"},
   "database_namespaces": {"checkout-api": "checkout", "pricing-service": "pricing"},
+  "history_depth": 20,
   "verification_commands": []
 }

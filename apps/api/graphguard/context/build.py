@@ -14,6 +14,7 @@ from graphguard.db import (
     Repository,
     RepositorySnapshot,
     SourceFile,
+    WorkspaceSnapshot,
 )
 from graphguard.ingestion.snapshot import source_lines
 from graphguard.retrieval.rank import tokens
@@ -31,6 +32,17 @@ def _render_evidence(
         return (
             f"CONFIG {evidence.config_key} -> {evidence.config_value} [hash {evidence.config_hash}]"
         )
+    if evidence.origin_kind == "git_history":
+        snapshot = session.get(WorkspaceSnapshot, snapshot_id)
+        if snapshot is None or evidence.config_hash != snapshot.config_hash:
+            raise ValueError(f"History evidence configuration mismatch: {evidence_id}")
+        source = session.get(SourceFile, evidence.file_id)
+        repo_snapshot = session.get(RepositorySnapshot, source.repository_snapshot_id) if source else None
+        repository = session.get(Repository, repo_snapshot.repository_id) if repo_snapshot else None
+        if repository is None or repo_snapshot.workspace_snapshot_id != snapshot_id:
+            raise ValueError(f"History evidence identity mismatch: {evidence_id}")
+        return (f"HISTORY {repository.slug}/{source.path} changed at {evidence.config_value}; "
+                "contextual signal only, not a semantic dependency")
     source = session.get(SourceFile, evidence.file_id)
     if source is None or hashlib.sha256(source.content).hexdigest() != source.content_hash:
         raise ValueError(f"Source hash mismatch for evidence: {evidence_id}")
