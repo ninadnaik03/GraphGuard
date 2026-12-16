@@ -1,6 +1,6 @@
 # GraphGuard agent handoff
 
-Updated: 2026-12-16. Start with root [AGENTS](../AGENTS.md), then [BUILD_STATUS](BUILD_STATUS.md) and only relevant subsystem documentation; the [primary specification](../GraphGuard_Codex_Kickoff_Prompt.md) remains the acceptance authority. Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf` with passing CI and required PR checks. History draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9) and router draft [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10) passed both checks. This checkout is `codex/heldout-extraction`, based on the router branch; none is merged. Preserve existing work and never publish local/private data. Generated fixtures/PostgreSQL are ignored under `.demo/` and `.local/`.
+Updated: 2026-12-16. Start with root [AGENTS](../AGENTS.md), then [BUILD_STATUS](BUILD_STATUS.md) and only relevant subsystem documentation; the [primary specification](../GraphGuard_Codex_Kickoff_Prompt.md) remains the acceptance authority. Public [GraphGuard](https://github.com/ninadnaik03/GraphGuard) main is at `4b9d8cf` with passing CI and required PR checks. History draft [PR #9](https://github.com/ninadnaik03/GraphGuard/pull/9) and router draft [PR #10](https://github.com/ninadnaik03/GraphGuard/pull/10) passed both checks. Held-out work is stacked draft [PR #11](https://github.com/ninadnaik03/GraphGuard/pull/11), with CI pending. This checkout is `codex/heldout-extraction`, based on the router branch; none is merged. Preserve existing work and never publish local/private data. Generated fixtures/PostgreSQL are ignored under `.demo/` and `.local/`.
 
 ## Reproduce the current result
 
@@ -48,7 +48,7 @@ The fixture planner is intentionally generic and labelled demo. It is suitable f
 
 ## Next work in dependency order
 
-1. Open a stacked draft PR for `codex/heldout-extraction` against `codex/router-mounts`. Merge history PR #9 first, rebase router PR #10, then rebase held-out work and rerun checks before merging through protected main. Extend the small held-out corpus and seek independent review of its labels.
+1. Review stacked draft PR #11 and CI. Merge history PR #9 first, rebase router PR #10, then rebase held-out work and rerun checks before merging through protected main. Extend the small held-out corpus and seek independent review of its labels.
 2. Run a real opt-in local Ollama experiment when Ollama and a model are installed; record server-reported input/output counts, latency, retries, invalid claims, and failures. Compare reference/compact model runs only with the same evidence groups and fixed budgets.
 3. Add a blinded human plan-quality rubric and score necessary edits, verification, risks, and issue satisfaction separately from structural validation. Then add exact tokenizer support for a selected local model and broader context deduplication.
 4. Extend the passing browser flow with accessible plan editing/revalidation, failure and empty states, keyboard checks, and saved-plan reopening. The invalid-claim control already calls the real validator.
