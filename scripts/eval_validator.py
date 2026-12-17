@@ -129,6 +129,8 @@ def main() -> None:
                 changes = {"evidence_refs": ["E999999"]}
             elif mutation == "missing_symbol":
                 changes = {"node_id": "0" * 64}
+            elif mutation == "file_node_as_symbol":
+                changes = {"node_id": file_node.id, "evidence_refs": [by_evidence[file_node.evidence_id]]}
             elif mutation == "wrong_method":
                 changes = {"method": "DELETE"}
             elif mutation == "wrong_service":

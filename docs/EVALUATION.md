@@ -7,7 +7,7 @@ GraphGuard's [measured results](RESULTS.md) are from small synthetic fixtures. G
 | `./scripts/gg.ps1 eval-retrieval` | 12 issues, file Recall@5/10/20 and MRR, three retrieval variants | `.local/eval/retrieval.json`, `.csv` |
 | `./scripts/gg.ps1 eval-extraction` | 11 labeled resolved edges, three forbidden links, evidence integrity | `.local/eval/extraction.json`, `.csv` |
 | `./scripts/gg.ps1 eval-extraction-expanded` | Same edge labels on a separate 13-file committed corpus with four extra decoys | `.local/eval/extraction_expanded.json`, `.csv` |
-| `./scripts/gg.ps1 eval-validator` | Five valid and nine adversarial claims; acceptance, rejection, reason codes | `.local/eval/validator.json`, `.csv` |
+| `./scripts/gg.ps1 eval-validator` | Five valid and ten adversarial claims; acceptance, rejection, reason codes | `.local/eval/validator.json`, `.csv` |
 | `./scripts/gg.ps1 eval-plan-quality` | Fixture plan proposed-file precision/recall, structural validity, nonempty plans | `.local/eval/plan_quality.json`, `.csv` |
 | `./scripts/gg.ps1 eval-context-equal` | One fixed seven-group reference/compact serialization | `.local/eval/context_equal.json` |
 | `./scripts/gg.ps1 eval-context-cases` | Twelve fixed-group pairs at a shared 6,000 estimated-token ceiling | `.local/eval/context_cases.json` |
