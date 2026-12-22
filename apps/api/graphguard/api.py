@@ -624,6 +624,21 @@ def get_evidence(evidence_id: str, session: DB, max_lines: int = Query(80, ge=1,
             "key": evidence_record.config_key,
             "value": evidence_record.config_value,
         }
+    if evidence_record.origin_kind == "git_history":
+        source = session.get(SourceFile, evidence_record.file_id)
+        repo_snapshot = session.get(RepositorySnapshot, source.repository_snapshot_id) if source else None
+        repository = session.get(Repository, repo_snapshot.repository_id) if repo_snapshot else None
+        if (repository is None or repo_snapshot.workspace_snapshot_id != snapshot.id or
+            evidence_record.config_key != "changed_path" or
+            evidence_record.config_hash != snapshot.config_hash):
+            raise HTTPException(409, "History evidence identity mismatch")
+        return {
+            "id": evidence_record.id, "workspace_snapshot_id": snapshot.id,
+            "origin_kind": "git_history", "repository": repository.slug,
+            "path": source.path, "indexed_revision": repo_snapshot.commit_id,
+            "changed_at_commit": evidence_record.config_value,
+            "contextual_only": True,
+        }
     row = session.execute(
         select(Evidence, SourceFile, RepositorySnapshot, Repository)
         .join(SourceFile, Evidence.file_id == SourceFile.id)

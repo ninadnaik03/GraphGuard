@@ -7,6 +7,7 @@
 - SQLGlot: PostgreSQL `CREATE TABLE` declarations in `.sql` files and literal `SELECT`, `INSERT`, `UPDATE`, and `DELETE` at recognized `query(...)` or `execute(...)` TypeScript callsites. Table references are scoped to an operator-configured database namespace. Dynamic SQL remains unknown.
 - HTTP cross-service links: static `fetch` URLs with an explicitly configured hostname-to-service mapping, matching method, and compatible route template. Missing destinations/routes stay unresolved; multiple compatible routes stay ambiguous.
 - Static local import/call resolution is path-scoped; missing or ambiguous targets remain unresolved. Cross-repository relationships currently arise from configured static HTTP links, not guessed same-name symbols.
+- Git history: at most 20 ancestor commits by default (operator-configurable 0–50), 4 MB Git-output cap and 15-second scan cap per repository. Only paths already admitted to the indexed snapshot are retained. File → history-commit edges are `observed` contextual associations with `git_history` provenance; they are not semantic dependencies and do not currently affect retrieval ranking. Commit messages, authors, and excluded paths are not stored.
 
 ## Planned P0
-Cross-file router mounts and general framework base paths, bounded Git history, broader SQL callsite support, and additional parser coverage. Per-repository parsed/resolved/unresolved counts are already reported by indexing jobs.
+Cross-file router mounts and general framework base paths, history-based ranking/co-change evaluation, broader SQL callsite support, and additional parser coverage. Per-repository parsed/resolved/unresolved/history counts are reported by indexing jobs.

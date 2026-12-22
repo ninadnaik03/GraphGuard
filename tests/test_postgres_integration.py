@@ -168,6 +168,14 @@ def test_migration_ingestion_api_and_isolation(postgres_url, demo_workspace, mon
         )
         assert count(session, GraphNode) > 9
         assert count(session, GraphEdge) > 9
+        assert job.report["repositories"]["checkout-web"]["history_commits_scanned"] == 1
+        history_edges = session.scalars(select(GraphEdge).where(
+            GraphEdge.kind == "history_association")).all()
+        assert len(history_edges) == 9
+        assert all(edge.resolution_status == "observed" and len(edge.evidence_ids) == 1
+                   for edge in history_edges)
+        history_evidence_id = history_edges[0].evidence_ids[0]
+        assert session.get(Evidence, history_evidence_id).origin_kind == "git_history"
         first_snapshot = session.get(Workspace, workspace_id(config)).active_snapshot_id
         assert first_snapshot == job.snapshot_id
         for edge in session.scalars(select(GraphEdge)):
@@ -218,6 +226,18 @@ def test_migration_ingestion_api_and_isolation(postgres_url, demo_workspace, mon
         response = client.get(f"/evidence/{evidence_id}")
         assert response.status_code == 200
         assert response.json()["lines"]
+        history_response = client.get(f"/evidence/{history_evidence_id}")
+        assert history_response.status_code == 200
+        assert history_response.json()["contextual_only"] is True
+        with Session(engine) as session:
+            historical = session.get(Evidence, history_evidence_id)
+            original_config_hash = historical.config_hash
+            historical.config_hash = "0" * 64
+            session.commit()
+        assert client.get(f"/evidence/{history_evidence_id}").status_code == 409
+        with Session(engine) as session:
+            session.get(Evidence, history_evidence_id).config_hash = original_config_hash
+            session.commit()
         response = client.post(
             f"/workspaces/{workspace_id(config)}/retrieve",
             json={"issue": "Add currency support to checkout"},
