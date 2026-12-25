@@ -1,0 +1,81 @@
+{
+  "provenance": "Synthetic scorer-only references authored with Codex from evaluation_cases.json and fixtures/templates at 17334231c97d348822c7c08926590f080a49eeeb, after reading the provider and published results. No independent reviewers. See docs/EVALUATION.md.",
+  "answerable": {
+    "currency-flow": {
+      "required_edits": ["checkout-web:src/checkout.ts", "checkout-api:src/server.ts", "pricing-service:app/main.py", "checkout-api:src/store.ts", "checkout-api:schema.sql"],
+      "optional_edits": ["pricing-service:app/pricing.py"],
+      "verification": "Trace a non-default currency through request, quote, response and stored row. Check integer minor units and missing input.",
+      "risk": "Existing callers and old rows assume USD. Supported codes, rounding and defaults require decisions."
+    },
+    "checkout-request": {
+      "required_edits": ["checkout-api:src/server.ts"],
+      "verification": "Check malformed cartId and invalid amountMinor are rejected before quoting or saving. Exercise a valid request.",
+      "risk": "Overly strict validation can break clients or reject zero amounts."
+    },
+    "pricing-rounding": {
+      "required_edits": ["pricing-service:app/pricing.py"],
+      "optional_edits": ["pricing-service:app/main.py"],
+      "verification": "Check boundary values against an agreed rounding rule, negative rejection and integer quote output.",
+      "risk": "The current function passes integers through. A rounding policy and its units have not been specified."
+    },
+    "order-write": {
+      "required_edits": ["checkout-api:src/store.ts", "checkout-api:schema.sql"],
+      "optional_edits": ["checkout-api:src/server.ts"],
+      "verification": "For a new column, compare INSERT column order, parameters and schema. Check existing callers.",
+      "risk": "The field source and default are unspecified. The demo database adapter cannot persist data."
+    },
+    "web-error": {
+      "required_edits": ["checkout-web:src/checkout.ts"],
+      "verification": "Exercise non-OK and successful checkout responses, including an error without a JSON body.",
+      "risk": "Changing error handling can break the success return shape or hide failures."
+    },
+    "quote-contract": {
+      "required_edits": ["checkout-api:src/server.ts", "pricing-service:app/main.py"],
+      "verification": "Compare the checkout payload and response handling with the pricing endpoint in both directions.",
+      "risk": "Staggered service deployments can expose old clients to required new fields."
+    },
+    "api-health": {
+      "required_edits": ["checkout-api:src/server.ts"],
+      "verification": "Check the checkout GET /health response and confirm the pricing endpoint is unchanged.",
+      "risk": "Existing probes may depend on the current ok field."
+    },
+    "pricing-schema": {
+      "required_edits": [],
+      "verification": "Inspect the pricing orders columns and constraints without modifying either schema.",
+      "risk": "The checkout table has the same name in another namespace."
+    },
+    "historical-orders": {
+      "required_edits": ["checkout-api:schema.sql", "checkout-api:src/store.ts"],
+      "optional_edits": ["checkout-api:src/server.ts"],
+      "verification": "Compare a historical NULL row with a new write carrying a currency code. Explain the fallback.",
+      "risk": "Silently assigning a default can reinterpret historical amounts."
+    },
+    "direct-pricing-health": {
+      "required_edits": [],
+      "verification": "Trace the web client's GET destination and method to the pricing health route.",
+      "risk": "Checkout also exposes /health."
+    },
+    "dynamic-endpoint": {
+      "required_edits": [],
+      "verification": "Trace the fetch argument to the dynamicCall parameter and explain what input is missing.",
+      "risk": "A nearby literal URL does not resolve this parameter."
+    },
+    "duplicate-orders": {
+      "required_edits": [],
+      "verification": "Compare the two orders schemas including the presence of cart_id.",
+      "risk": "Identical names do not imply shared storage."
+    }
+  },
+  "unsupported": [
+    {
+      "id": "dynamic-host",
+      "issue": "Which exact host did dynamicCall contact in the last checkout request?",
+      "gap": "No runtime argument or request trace is provided."
+    },
+    {
+      "id": "shipping-handler",
+      "issue": "Update the existing shipping service dispatch handler to return a tracking ID.",
+      "gap": "The workspace has no shipping service implementation."
+    }
+  ]
+}

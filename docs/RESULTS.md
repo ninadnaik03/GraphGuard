@@ -60,9 +60,19 @@ Compact used 960 fewer **estimated** tokens (24.3%) on this fixed fixture. The e
 
 `eval-validator` scores [five valid and nine adversarial claims](../fixtures/validator_cases.json) against the persisted snapshot. All five valid claims were accepted, all nine invalid claims rejected, and all nine expected reason codes appeared. Invalid-claim rejection was 9/9; false rejection was 0/5. Cases cover file/symbol/route/database/relationship identity, wrong repository, missing file/symbol, unrelated/out-of-bundle evidence, wrong method/service/namespace, and a fabricated relationship. Results are in `.local/eval/validator.json` and `.csv`. The benchmark uses a broad synthetic bundle to isolate validator identity checks; it does not measure model behavior or arbitrary plan correctness.
 
-## Fixture plan-quality proxy
+## Fixture plan scope
 
-`eval-plan-quality` runs the deterministic fixture provider on all 12 labeled issues through real retrieval and compact context, then validates claims and scores proposed file paths against file relevance labels. All 12 plans passed structural validation and were nonempty. Development (8): mean proposed-file precision **0.3333**, recall **0.9688**. Held-out (4): mean precision **0.3155**, recall **1.0000**. The low precision shows that generic fixture plans propose many extra files even though citations pass. Per-case files and scores are in `.local/eval/plan_quality.json` and `.csv`. Relevant-file labels are a localization proxy; necessary edits, issue satisfaction, compatibility, ordering, and verification adequacy have **not** been rated. No claim of semantic plan correctness follows from structural validity.
+On macOS with PostgreSQL 17.9, the original scorer at `1733423` and the [extended scorer](EVALUATION.md#plan-scope-and-blinded-review) produced identical results for every original case field on the same nine-file snapshot. The provider, retrieval and validator are unchanged. Both runs made zero model calls.
+
+| Split | Structurally valid | Mean file precision / recall (before and after) | Scope matches (new) | Missing verification / risk (new) |
+| --- | --- | --- | --- | --- |
+| Development | 8/8 | 0.3333 / 0.9688 | 1/8 | 8/8 and 8/8 |
+| Heldout | 4/4 | 0.3155 / 1.0000 | 0/4 | 4/4 and 4/4 |
+| Unsupported controls (new) | 2/2 | N/A | 0/2 | N/A |
+
+Only `currency-flow` matched the reference scope. All eight edit plans named the required files. On heldout, `historical-orders` proposed three extra edits. The read-only `direct-pricing-health`, `dynamic-endpoint` and `duplicate-orders` proposed six, seven and seven edits respectively. Both unsupported requests prompted six edits each despite a generic unknown. See `.local/eval/plan_quality.json` and `.csv` for individual paths and omissions.
+
+No human reviewers participated (0/14 plans rated, disagreement unavailable). All five rubric dimensions remain null. These diagnostics measure scope and omissions only. They do not demonstrate improved plan quality.
 
 ## Local model experiment status
 
